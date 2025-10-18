@@ -1,0 +1,239 @@
+<div id="memory-game-container">
+    <style>
+        /* 1. CSS Styles */
+        #memory-game-container {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f4f4f9;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(6, 1.91cm); /* 4x3 πλέγμα */
+            grid-template-rows: repeat(3, 2.65cm);
+            grid-gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            width: 1.91cm;
+            height: 2.65cm;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-radius: 8px;
+        }
+
+        .card.is-flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 8px;
+            overflow: hidden; /* Για να μην ξεφεύγει η εικόνα */
+        }
+
+        .card-back {
+            background-color: #a52a2a; /* Κόκκινη πλάτη */
+        }
+
+        .card-front {
+            background-color: #ffffff;
+            transform: rotateY(180deg);
+        }
+
+        .card-face img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* Καλύπτει πλήρως την κάρτα */
+            display: block;
+        }
+
+        .card.has-match .card-inner {
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0s 0.8s, opacity 0.8s linear;
+        }
+
+        .message {
+            font-size: 20px;
+            color: #145e3e;
+            font-weight: bold;
+            text-align: center;
+            min-height: 25px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #334f43;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            margin-top: 15px;
+        }
+
+        button:hover {
+            background-color: #27ae60;
+        }
+    </style>
+
+    <h2> </h2>
+
+    <div class="game-board" id="game-board">
+        </div>
+
+    <div class="message" id="message">Ανοίξτε δύο φύλλα!</div>
+
+    <button id="restart-button" onclick="restartGame()">Νέο παιχνίδι</button>
+
+    <script>
+        // 2. ΠΙΝΑΚΑΣ ΕΙΚΟΝΩΝ (ΑΛΛΑΞΤΕ ΑΥΤΟΥΣ ΤΟΥΣ ΣΥΝΔΕΣΜΟΥΣ URL)
+        // Βάλτε τα 12 URLs από τις εικόνες των φιγούρων σας
+        const allCardFigures = [
+            'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjdpZE6DUfVWP4WSyzDr8zR-mqF5IDixDEndaYbDBEWXFp4kcbs0p1nK4ZL-oYT1caCO5T9eCtyEeRoaGBeUGahWnGUol_HRZjXnMvcXxFmBneWpJc7foXdYbp5dpe3tc3Nl7a4OhSx5UscSABEWOlQ3Onq4GLwO5XKcalwVhADYipXMn0OoossggaLr70/s1600/JH.BMP', 
+'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhqV6JfnhWPDvJ8mMUkFjoqPxHSKc1xY0jaHrG-OY4EOMG38u7KZ-58gKfsDAI6rlaPkBQo8nhZKO3INZNFNQcpSPlSJmcml7nxCaZO8zYuotbttiTSNSgJRmdUdHy1ytj7Wrp-KcY9g5V-FZgHGQJK6HVCIbmZHN3v9S4FbCIUo7ordTmwWHStZfT1vHQ/s1600/QH.BMP', 
+'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgFFeiJ1_4AqDDNQ7BTjktWL8FgqPemgI8Q4GRhmD6OGZYMRjB7yUjMlDkJWlhgRrp_EMsbEtMIpMj6UpKbFXWnSon7GhUInjN9VD5qpuNKNshjVOJc5SGOW1QJgyk74cvVamFAwbJ3AWFF4GuveugIrQ2_L2K56OdeYhA7nReFFQJXXP-slVU47RKsOJY/s1600/KH.BMP',
+            'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiLUGqb4rEXmXveamiF2sgMs7f5SFfXKhPmdegFo02R6UPMRimwKh4YId1U7blKSmTIRHEgJUc6b5ThCcYb33ujOOudSgPAIpg6e4OodTx56QbTNWlcOkQO0VyQInH0OoCieNUrIRMuGDYD1X5ziFnUcs7mLduOrAH8j5rVzE4Dv1_MKqibS2Z26pOui_0/s1600/JD.BMP', 
+'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiiJ5jxUqL6mw696J2nHGRpXohV5pF_P-Ho1FlEwZjXySUUyZUeiQmdxHoXo15P2jwWbiCS6IrZAmGQEGn8MFL_j7FgL181IZY3pL89P4PRUPTaqz0ODUDOllV5BJ58VMiy-3B_BGIGyQ2eO0k2lZ44JoHfplplvotD0NpgmvPqzmbGabwfgUqJd5TlqMI/s1600/QD.BMP', 
+'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjdjWssw1CH3n5qiAX17v8PYAnAqQcp-IsIOri0_sJ-xODrykmnUgZBqci86HRTpjv0GIsAHPMZnC1PtPcKxuZNGWefUhbWZOjTrrl7Tv_pb7hBYwbWBwUmBN6KnSrCZRegnz6CO3bykGPMa5RbFHslqK6rVIFM0dMI17QNrRuhoosuqbM9pIko5Dn9J9w/s1600/KD.BMP',
+            'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiMMrlA2mFFQYnBoGjKzdj4kRNXTFGFYNl-acZ09ux0uMrH6GWzl1e7JiUEALYbGx0mDtqCjPxr4hT36kBLgaQApE9XVApYKpFZq8cSUFUofBCi8eb7eNif4encxR17VhVk51hcMJjx3SLXVnLNe3YAJOEGRLRDu9a9fSLTmt-nO3qi0XWW-ENAC3u_jKw/s100/KS.BMP', 
+'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjh9p79MEiye7IP6-B9EIve89TJ4ciHcOto6KsFo_OA0797bIpIr9ssyv1CQGIhNHLMXXNqBzdKpupvXnTsyYRrFY__bWdT8r_kxSjdZAyUSCkdjQpMcG0ZTQzRznYsCh0aZkhOorYWtI1WRipbpjwkHXd2Rgx7WoMzI8PVwBZK3OQXxynbJJp6nXQGdhE/s1600/QS.BMP', 
+'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhHhbm8-zhH-FLWVOx_FCxD_hyptCMuDgzigUSUBfLhmNgxbZbI7AMc1v26t7lWZcBSSVhKh3Vtqltkhxl9ti_vz6xuBN9ASviDELu_iAh1QIT5XQFHYW_lVu_9TC_hJugQ1Zc6FBpC2hhoTkRCJen6gZWWxoyiKOd-vi6_o6UyzbnQ3CuW_Ug1g2wCt3k/s1600/JS.BMP',
+            'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgvecmmkEK5941cjbq43JQKQ_5teEStHNVoT7aWl2seKepkNViLlSzDo6Rnqxsc0q3uCOXco5gIg7A6TBbTavmKN8wJzbOyqdnvBOFfaGIgqc5kWkoRZXf6tJkh_90uhnQtGTrvtBngq19zX4H3ax7hPmBQw55rGLYnH5TT5Vdxli7eybo_WvCQkrxdQ6g/s1600/JC.BMP', 
+'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjf7Tipi4Aez0xYNKUGN0KatZARoYx6jNg40EWiB2OLU9W4f4gL3-UV1aEI5T8_Rc5w9FkpCk4waiEhCugIZW4EABbG7aKPSlSEiWC0Ov1OHK5SXov_IsRAff9IC58yAgxfr7cCy9C_vpSWnQ-U196hvlW1FdWwuH49PgHl2yY_6nuV5cq19srdiHeLvkM/s1600/QC.BMP', 
+'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgmIwKmJrLkVP9xmXf_Bc4WqWsKd2QL1XBZ0cl8hAcd8gKVCN9WzTwhIqKQePsQkXlUelOekJhpC3ilBM9bxrozQB5mMywC3yUyFPuthKkjwlzqe3qXP3hLynluXqd75Mlj2qZoIjpDuA7LxShaPjRWG_rB1uWpFQ7y55nH7X7MUmkisCeXbFgh2lprz9Q/s1600/KC.BMP'
+        ];
+        // Βάλτε το URL για την πίσω όψη της κάρτας
+        const cardBackUrl = 'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgvjffwqum8KGvl7-tu71wKN-cZxARj4iNoPLy8ruMwyVLagQ9Z8bwvIjd2bqr8UfutoaAM2EgMSkc3E3oFGAYO9hOBzNJcDhbcOTqiEwBZaIFeRFuK-iVDOf7tke90rpB2eJSi19FCMt_bYpCliLabkn12tn1dVBnE2bSQ7oOop6D9pm3SXUHu_tDEHGU/s1600/back14.png';
+
+        let cardsArray = []; 
+        let firstCard = null;
+        let secondCard = null;
+        let lockBoard = false;
+        let matchesFound = 0;
+        const totalMatches = 9;
+
+        const gameBoard = document.getElementById('game-board');
+        const messageDisplay = document.getElementById('message');
+        
+        // 3. Λογική Παιχνιδιού (JavaScript)
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function initializeCards() {
+            shuffle(allCardFigures);
+            const selectedSymbols = allCardFigures.slice(0, totalMatches);
+            cardsArray = [...selectedSymbols, ...selectedSymbols];
+            shuffle(cardsArray);
+        }
+
+        function createBoard() {
+            initializeCards();
+            gameBoard.innerHTML = '';
+            matchesFound = 0;
+            [firstCard, secondCard, lockBoard] = [null, null, false]; // Reset
+
+            cardsArray.forEach((symbolUrl, index) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                // Το data-symbol είναι τώρα το URL της εικόνας
+                card.dataset.symbol = symbolUrl; 
+                card.dataset.index = index;
+                card.addEventListener('click', flipCard);
+
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-face card-front">
+                            <img src="${symbolUrl}" alt="Card Image">
+                        </div>
+                        <div class="card-face card-back">
+                            <img src="${cardBackUrl}" alt="Card Back">
+                        </div>
+                    </div>
+                `;
+                gameBoard.appendChild(card);
+            });
+            messageDisplay.textContent = 'Ανοίξτε δύο κάρτες!';
+        }
+
+        function flipCard() {
+            if (lockBoard) return;
+            if (this === firstCard) return;
+
+            this.classList.add('is-flipped');
+            
+            if (!firstCard) {
+                firstCard = this;
+                return;
+            }
+
+            secondCard = this;
+            lockBoard = true;
+            checkForMatch();
+        }
+
+        function checkForMatch() {
+            const isMatch = firstCard.dataset.symbol === secondCard.dataset.symbol;
+
+            isMatch ? disableCards() : unflipCards();
+        }
+
+        function disableCards() {
+            messageDisplay.textContent = 'Ωραία! Βρήκατε ένα ζευγάρι! 🎉';
+            firstCard.removeEventListener('click', flipCard);
+            secondCard.removeEventListener('click', flipCard);
+
+            setTimeout(() => {
+                firstCard.classList.add('has-match');
+                secondCard.classList.add('has-match');
+                [firstCard, secondCard, lockBoard] = [null, null, false]; // Reset
+                matchesFound++;
+                if (matchesFound === totalMatches) {
+                    messageDisplay.textContent = 'Συγχαρητήρια! Τελείωσες το παιχνίδι! 🏆';
+                }
+            }, 800); 
+        }
+
+        function unflipCards() {
+            messageDisplay.textContent = 'Προσπαθήστε ξανά...';
+            setTimeout(() => {
+                firstCard.classList.remove('is-flipped');
+                secondCard.classList.remove('is-flipped');
+                [firstCard, secondCard, lockBoard] = [null, null, false]; // Reset
+            }, 1200);
+        }
+
+        function restartGame() {
+            createBoard();
+        }
+
+        // Εκκίνηση παιχνιδιού
+        createBoard();
+
+    </script>
+</div>
